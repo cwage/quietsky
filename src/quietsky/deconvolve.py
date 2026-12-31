@@ -241,7 +241,12 @@ def measure_psf(image: Float32, stars: Stars | None = None, count: int = 200) ->
         seen = (weighted * distance2).sum(axis=(1, 2)) / np.maximum(total, 1e-30) / 2
         seen = np.clip(seen, 1e-6, 0.99 * window_variance)
         true = seen * window_variance / (window_variance - seen)
-        sigma = float(np.sqrt(np.median(true[total > 0])))
+        valid = true[total > 0]
+        # A nebulous field can contribute broad non-stellar detections after the
+        # bright stars.  Keep the bright quarter, where the stellar core lives,
+        # instead of letting that broad tail set the PSF median.
+        bright = valid[: max(1, len(valid) // 4)]
+        sigma = float(np.sqrt(np.median(bright)))
     return sigma
 
 
