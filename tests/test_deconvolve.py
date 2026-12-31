@@ -215,3 +215,22 @@ def test_sharpen_command_gives_every_colour_the_same_star_profile(tmp_path: Path
     widths = [measure_psf(load(output).data[..., c]) for c in range(3)]
     assert max(widths) == pytest.approx(min(widths), rel=0.05)
     assert widths[0] < measure_psf(soft)
+
+
+def test_measure_psf_ignores_broad_nebula_detections() -> None:
+    """Broad detections after the bright stars must not widen the measured PSF."""
+    from quietsky.stars import Stars
+
+    image = np.full((220, 220), 0.01, dtype=np.float32)
+    xs, ys, fluxes = [], [], []
+    for index in range(40):
+        row, column = divmod(index, 8)
+        x, y = 20.0 + column * 25.0, 20.0 + row * 35.0
+        sigma = 1.2 if index < 10 else 2.5
+        yy, xx = np.mgrid[: image.shape[0], : image.shape[1]]
+        image += (0.2 * np.exp(-((xx - x) ** 2 + (yy - y) ** 2) / (2 * sigma**2))).astype(np.float32)
+        xs.append(x)
+        ys.append(y)
+        fluxes.append(1.0 - index / 100)
+    stars = Stars(np.array(xs), np.array(ys), np.array(fluxes))
+    assert measure_psf(image, stars, count=40) == pytest.approx(1.2, rel=0.15)
